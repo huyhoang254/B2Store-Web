@@ -10,8 +10,7 @@
             <!-- Column 1: Identity -->
             <div class="footer-col footer-brand">
                 <div class="footer-logo">
-                    <i class="fas fa-vault"></i>
-                    <span>TC HUB</span>
+                    </i> <image src="../B2-store.png" alt="B2 Store Logo" style="height:24px; margin-right:0.4rem;"><span>B2 Store</span>
                 </div>
                 <p class="footer-desc">
                     Premium FiveM leaked resources. Quality scripts, maps, and tools for your server. Community-driven and always growing.

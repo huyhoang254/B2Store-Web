@@ -1,4 +1,4 @@
-﻿// Admin Panel JavaScript
+// Admin Panel JavaScript
 
 // Show section
 function showSection(sectionName) {
@@ -603,8 +603,8 @@ async function editScript(scriptId) {
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                         <div>
-                            <label style="display: block; color: #ffffff; font-weight:600; margin-bottom: 0.4rem; font-size:0.85rem;">Giá bán (VNĐ) - 0 = Miễn phí</label>
-                            <input type="number" id="scriptPrice" min="0" step="1000" style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.3); border-radius: 0.5rem; color: #ffffff; font-weight:700; font-family: inherit;">
+                            <label style="display: block; color: #ffffff; font-weight:600; margin-bottom: 0.4rem; font-size:0.85rem;">Giá bán (VNĐ) - Để trống nếu miễn phí</label>
+                            <input type="number" id="scriptPrice" min="0" step="1000" placeholder="Để trống = Miễn phí (0 VNĐ)" style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.3); border-radius: 0.5rem; color: #ffffff; font-weight:700; font-family: inherit;">
                         </div>
                         <div>
                             <label style="display: block; color: #a0a0c0; margin-bottom: 0.4rem; font-size:0.85rem;">Danh mục</label>
@@ -664,7 +664,7 @@ async function editScript(scriptId) {
         // Safely set field values via DOM
         document.getElementById('scriptTitle').value = script.title || '';
         document.getElementById('scriptDescription').value = script.description || '';
-        document.getElementById('scriptPrice').value = script.price || 0;
+        document.getElementById('scriptPrice').value = (parseFloat(script.price) > 0) ? script.price : '';
         document.getElementById('scriptThumbnail').value = script.thumbnail_url || '';
         document.getElementById('scriptDownloadUrl').value = script.download_url || '';
         document.getElementById('scriptYoutubeUrl').value = script.youtube_url || '';
@@ -680,11 +680,12 @@ async function editScript(scriptId) {
         document.getElementById('editScriptForm').addEventListener('submit', async function (e) {
             e.preventDefault();
 
+            const priceInput = document.getElementById('scriptPrice').value.trim();
             const data = {
                 script_id: scriptId,
                 title: document.getElementById('scriptTitle').value,
                 description: document.getElementById('scriptDescription').value,
-                price: parseFloat(document.getElementById('scriptPrice').value) || 0,
+                price: priceInput === '' ? 0 : (parseFloat(priceInput) || 0),
                 category_id: document.getElementById('scriptCategory').value,
                 thumbnail_url: document.getElementById('scriptThumbnail').value,
                 download_url: document.getElementById('scriptDownloadUrl').value,
@@ -2254,8 +2255,8 @@ async function showAddScriptModal() {
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                         <div>
-                            <label style="display: block; color: #ffffff; font-weight:600; margin-bottom: 0.4rem; font-size:0.85rem;">Giá bán (VNĐ) - 0 = Miễn phí</label>
-                            <input type="number" id="newScriptPrice" min="0" step="1000" value="0" placeholder="0" style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.3); border-radius: 0.5rem; color: #ffffff; font-weight:700; font-family: inherit;">
+                            <label style="display: block; color: #ffffff; font-weight:600; margin-bottom: 0.4rem; font-size:0.85rem;">Giá bán (VNĐ) - Để trống nếu miễn phí</label>
+                            <input type="number" id="newScriptPrice" min="0" step="1000" placeholder="Để trống = Miễn phí (0 VNĐ)" style="width: 100%; padding: 0.75rem; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.3); border-radius: 0.5rem; color: #ffffff; font-weight:700; font-family: inherit;">
                         </div>
                         <div>
                             <label style="display: block; color: #a0a0c0; margin-bottom: 0.4rem; font-size:0.85rem;">Danh mục *</label>
@@ -2319,10 +2320,11 @@ async function showAddScriptModal() {
         document.getElementById('addScriptForm').addEventListener('submit', async function (e) {
             e.preventDefault();
 
+            const priceInput = document.getElementById('newScriptPrice').value.trim();
             const payload = {
                 title: document.getElementById('newScriptTitle').value.trim(),
                 description: document.getElementById('newScriptDescription').value.trim(),
-                price: parseFloat(document.getElementById('newScriptPrice').value) || 0,
+                price: priceInput === '' ? 0 : (parseFloat(priceInput) || 0),
                 category_id: document.getElementById('newScriptCategory').value,
                 thumbnail_url: document.getElementById('newScriptThumbnail').value.trim(),
                 download_url: document.getElementById('newScriptDownloadUrl').value.trim(),

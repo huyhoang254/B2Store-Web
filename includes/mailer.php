@@ -28,7 +28,23 @@ function sendSMTPMail($to, $subject, $htmlContent, $altBody = '') {
     $port = defined('SMTP_PORT') ? (int)SMTP_PORT : 587;
     $username = defined('SMTP_USER') ? SMTP_USER : '';
     $password = defined('SMTP_PASS') ? SMTP_PASS : '';
-    $from = defined('SMTP_FROM') ? SMTP_FROM : $username;
+   $contextOptions = [
+    'ssl' => [
+        'verify_peer' => false,
+        'verify_peer_name' => false,
+        'allow_self_signed' => true
+    ]
+];
+$context = stream_context_create($contextOptions);
+
+$socket = @stream_socket_client(
+    $connectHost . ':' . $port,
+    $errno,
+    $errstr,
+    $timeout,
+    STREAM_CLIENT_CONNECT,
+    $context
+);
     $fromName = defined('SMTP_FROM_NAME') ? SMTP_FROM_NAME : 'TC Hub Support';
     $encryption = defined('SMTP_ENCRYPTION') ? strtolower(SMTP_ENCRYPTION) : 'tls';
     $timeout = 15;
@@ -64,13 +80,47 @@ function sendSMTPMail($to, $subject, $htmlContent, $altBody = '') {
         }
         return ['ok' => true, 'response' => $resp];
     };
-
-    // Read initial greeting
-    $greeting = $getResponse($socket);
-    if ((int)substr($greeting, 0, 3) !== 220) {
+// STARTTLS if TLS
+if ($encryption === 'tls') {
+    $res = $sendCommand($socket, "STARTTLS", 220);
+    if (!$res['ok']) {
         fclose($socket);
-        return ['success' => false, 'message' => "Invalid greeting: $greeting"];
+        return ['success' => false, 'message' => "STARTTLS failed: " . $res['response']];
     }
+
+    // Bỏ qua kiểm tra chứng chỉ SSL trên Stream
+    stream_context_set_option($socket, 'ssl', 'verify_peer', false);
+    stream_context_set_option($socket, 'ssl', 'verify_peer_name', false);
+    stream_context_set_option($socket, 'ssl', 'allow_self_signed', true);
+
+    // Enable TLS on the stream
+    $cryptoMethod = STREAM_CRYPTO_METHOD_TLS_CLIENT;
+    if (defined('STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT')) {
+        $cryptoMethod |= STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT;
+    }
+    if (defined('STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT')) {
+        $cryptoMethod |= STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT;
+    }
+
+    $cryptoOk = stream_socket_enable_crypto($socket, true, $cryptoMethod);
+    if (!$cryptoOk) {
+        fclose($socket);
+        return ['success' => false, 'message' => "Failed to enable TLS encryption"];
+    }
+
+    // Re-send EHLO after encryption
+    $res = $sendCommand($socket, "EHLO " . gethostname(), 250);
+    if (!$res['ok']) {
+        fclose($socket);
+        return ['success' => false, 'message' => "EHLO after TLS failed: " . $res['response']];
+    }
+}
+    // Read initial greeting
+    // $greeting = $getResponse($socket);
+    // if ((int)substr($greeting, 0, 3) !== 220) {
+    //     fclose($socket);
+    //     return ['success' => false, 'message' => "Invalid greeting: $greeting"];
+    // }
 
     // EHLO
     $res = $sendCommand($socket, "EHLO " . gethostname(), 250);
@@ -198,7 +248,7 @@ function sendSMTPMail($to, $subject, $htmlContent, $altBody = '') {
  * Generate and send Email Verification OTP
  */
 function sendVerificationOtpEmail($toEmail, $recipientName, $otpCode) {
-    $subject = "🔒 [TC Hub] Mã xác thực đăng ký tài khoản của bạn: $otpCode";
+    $subject = "🔒 [B2 Store] Mã xác thực đăng ký tài khoản của bạn: $otpCode";
     
     $html = '
     <!DOCTYPE html>
@@ -240,7 +290,7 @@ function sendVerificationOtpEmail($toEmail, $recipientName, $otpCode) {
     </body>
     </html>';
 
-    $altText = "TC Hub Verification OTP: $otpCode (Expires in 15 minutes).";
+    $altText = "B2 Store Verification OTP: $otpCode (Expires in 15 minutes).";
 
     return sendSMTPMail($toEmail, $subject, $html, $altText);
 }

@@ -46,6 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && empty($_POST) && $_SERVER['CONTENT_
 // Validate required fields
 $title = trim($_POST['title'] ?? '');
 $description = trim($_POST['description'] ?? '');
+$price = (isset($_POST['price']) && trim((string)$_POST['price']) !== '') ? max(0, (float)$_POST['price']) : 0.00;
 $category_id = intval($_POST['category_id'] ?? 0);
 $youtube_url = trim($_POST['youtube_url'] ?? '');
 $tebex_url = trim($_POST['tebex_url'] ?? '');
@@ -196,8 +197,8 @@ try {
 
     // Insert script into database with IP tracking
     $stmt = $db->prepare("
-        INSERT INTO scripts (user_id, category_id, title, description, thumbnail_url, download_url, youtube_url, tebex_url, file_size, ip_address)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO scripts (user_id, category_id, title, description, price, thumbnail_url, download_url, youtube_url, tebex_url, file_size, ip_address)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ");
 
     $stmt->execute([
@@ -205,6 +206,7 @@ try {
         $category_id,
         $title,
         $description,
+        $price,
         $thumbnail_url,
         $download_url,
         $youtube_url,

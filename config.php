@@ -15,7 +15,17 @@ try {
 // Discord OAuth Configuration
 define('DISCORD_CLIENT_ID', '1420400504806183034');
 define('DISCORD_CLIENT_SECRET', '2dVStb8zWRekEi7tcL0xhtc0lF46KqYq');
-define('DISCORD_REDIRECT_URI', 'http://localhost/tc-hubweb/callback.php');
+
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443)
+    || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')
+    || (!empty($_SERVER['HTTP_CF_VISITOR']) && strpos($_SERVER['HTTP_CF_VISITOR'], 'https') !== false);
+$protocol = $isHttps ? 'https://' : 'http://';
+$host = $_SERVER['HTTP_HOST'] ?? 'bbstore.io.vn';
+$scriptDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+$basePath = ($scriptDir === '' || $scriptDir === '/') ? '' : $scriptDir;
+define('DISCORD_REDIRECT_URI', $protocol . $host . $basePath . '/callback.php');
+
 define('DISCORD_WEBHOOK_URL', 'https://discord.com/api/webhooks/1459264545062387817/SCkYnTrp2F99C5BcwPtgq8g3AdXmQwOf4m8xhHz2mKo9MAEkna-hhK7RvDEn88O3RTSB'); // For reports
 define('DISCORD_RELEASES_WEBHOOK_URL', 'https://discord.com/api/webhooks/1461008148654456923/lw_5c1HrrvNE5k2yWkYiySURt-CDNdfOTuEhsZkYrsE0c8IwHHy0oAmw2D72RzXhZDkH'); // For new script releases - REPLACE THIS
 define('DISCORD_INVITE_URL', 'https://discord.gg/mqA7WuGmj'); // Replace YOUR_INVITE_CODE with your actual Discord invite code
@@ -57,22 +67,15 @@ define('ENABLE_DISCORD_LOGIN', defined('DISCORD_CLIENT_ID') && DISCORD_CLIENT_ID
 
 
 // IMPORTANT: These must match your Plesk database credentials
-define('DB_HOST', 'localhost');
-define('DB_USER', 'root');
-define('DB_PASS', ''); // ⚠️ REPLACE WITH YOUR ACTUAL PLESK PASSWORD
-define('DB_NAME', 'tc_hub');
+define('DB_HOST', '127.0.0.1');
+define('DB_USER', 'vuzbffjf_tc_hub');
+define('DB_PASS', 'Hoang2002@'); // ⚠️ REPLACE WITH YOUR ACTUAL PLESK PASSWORD
+define('DB_NAME', 'vuzbffjf_tc_hub');
  
 // Session Configuration
-// Set session save path to a local directory to avoid permission issues
 $sessionPath = __DIR__ . '/sessions';
 if (!is_dir($sessionPath)) {
-    @mkdir($sessionPath, 0755, true);
-}
-if (!is_dir($sessionPath) || !is_writable($sessionPath)) {
-    $sessionPath = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'tc-hub-sessions';
-    if (!is_dir($sessionPath)) {
-        @mkdir($sessionPath, 0700, true);
-    }
+    @mkdir($sessionPath, 0777, true);
 }
 if (is_dir($sessionPath) && is_writable($sessionPath)) {
     session_save_path($sessionPath);
@@ -81,10 +84,9 @@ if (is_dir($sessionPath) && is_writable($sessionPath)) {
 // Configure session cookies
 ini_set('session.cookie_httponly', 1);
 ini_set('session.use_only_cookies', 1);
-ini_set('session.cookie_secure', 0); // Set to 0 for localhost
+ini_set('session.cookie_secure', $isHttps ? 1 : 0);
 ini_set('session.cookie_samesite', 'Lax');
-ini_set('session.gc_maxlifetime', 1800); // 30 minutes (auto-logout timeout)
-ini_set('session.cookie_lifetime', 0); // Session cookie (expires when browser closes)
+ini_set('session.gc_maxlifetime', 86400 * 7); // 7 days
 
 // Start the session if not already started
 if (session_status() === PHP_SESSION_NONE) {
@@ -179,38 +181,50 @@ if (!file_exists(UPLOAD_DIR . 'files')) {
 function getDB() {
     static $pdo = null;
     if ($pdo === null) {
-        try {
-            $pdo = new PDO(
-                "mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4",
-                DB_USER,
-                DB_PASS,
-                [
-                    PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-                    PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                    PDO::ATTR_EMULATE_PREPARES => false,
-                    PDO::ATTR_TIMEOUT => 5, // 5 second timeout to prevent hanging during DDoS
-                    PDO::MYSQL_ATTR_INIT_COMMAND => "SET SESSION wait_timeout=10" // MySQL timeout
-                ]
-            );
-        } catch (PDOException $e) {
+        $hosts = [DB_HOST];
+        if (DB_HOST === '127.0.0.1') {
+            $hosts[] = 'localhost';
+        } elseif (DB_HOST === 'localhost') {
+            $hosts[] = '127.0.0.1';
+        }
+        
+        $lastException = null;
+        foreach ($hosts as $host) {
+            try {
+                $pdo = new PDO(
+                    "mysql:host=" . $host . ";dbname=" . DB_NAME . ";charset=utf8mb4",
+                    DB_USER,
+                    DB_PASS,
+                    [
+                        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+                        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                        PDO::ATTR_EMULATE_PREPARES => false,
+                        PDO::ATTR_TIMEOUT => 5
+                    ]
+                );
+                break;
+            } catch (PDOException $e) {
+                $lastException = $e;
+            }
+        }
+        
+        if (!$pdo) {
             // Log the error
-            error_log("Database connection failed: " . $e->getMessage());
-            // Show a user-friendly error instead of crashing
+            error_log("Database connection failed: " . ($lastException ? $lastException->getMessage() : ''));
             die("
                 <!DOCTYPE html>
                 <html>
                 <head>
-                    <title>Service Temporarily Unavailable</title>
+                    <title>Database Connection Error</title>
                     <style>
                         body { font-family: Arial; text-align: center; padding: 50px; background: #0a0a14; color: #fff; }
-                        h1 { color: #667eea; }
+                        h1 { color: #ef4444; }
                         p { color: #ccc; }
                     </style>
                 </head>
                 <body>
-                    <h1>🛡️ Service Temporarily Unavailable</h1>
-                    <p>We're experiencing high traffic. Please try again in a few moments.</p>
-                    <p><a href='/' style='color: #667eea;'>Refresh Page</a></p>
+                    <h1>⚠️ Database Connection Error</h1>
+                    <p>Không thể kết nối cơ sở dữ liệu. Vui lòng kiểm tra lại cấu hình CSDL trong config.php.</p>
                 </body>
                 </html>
             ");
@@ -608,7 +622,8 @@ function loginWithCredentials($loginIdentifier, $password) {
         return ['success' => false, 'error' => 'Mật khẩu không chính xác.'];
     }
     
-    if (!$user['is_email_verified']) {
+    // If not verified and not admin, prompt email verification
+    if (empty($user['is_admin']) && empty($user['is_email_verified'])) {
         $_SESSION['pending_verification_user_id'] = $user['id'];
         $_SESSION['pending_verification_email'] = $user['email'];
         $_SESSION['pending_verification_otp'] = $user['email_otp'];

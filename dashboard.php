@@ -450,14 +450,14 @@ if ($isAjax) {
                     ($_SESSION['user']['is_admin'] ?? false) ||
                     in_array($currentUserDiscordId, defined('ADMIN_DISCORD_IDS') ? ADMIN_DISCORD_IDS : []);
                 ?>
-                <a href="decrypt-tool.php" class="decrypt-btn">
+                <!-- <a href="decrypt-tool.php" class="decrypt-btn">
                     <i class="fas fa-unlock-keyhole"></i>
                     FXAP Decrypt
                 </a>
                 <a href="fixer-tool.php" class="fixer-btn">
                     <i class="fas fa-cube"></i>
                     3D Fixer
-                </a>
+                </a> -->
                 <?php if ($isStaffUser): ?>
                     <button class="upload-btn" onclick="openUploadModal()">
                         <i class="fas fa-upload"></i>
@@ -965,6 +965,14 @@ if ($isAjax) {
                 <div class="form-group">
                     <label>Title</label>
                     <input type="text" name="title" placeholder="Give your script a clear title..." required>
+                </div>
+
+                <div class="form-group">
+                    <label>Giá bán (VNĐ) <span style="font-weight: normal; color: var(--text-muted); font-size: 0.85em;">(Để trống nếu miễn phí)</span></label>
+                    <textarea type="number" name="price" min="0" step="1000" placeholder="Để trống = Miễn phí (0 VNĐ)"></textarea>
+                    <small style="color: var(--text-muted); display: block; margin-top: 0.25rem;">
+                        <i class="fas fa-tag"></i> Nhập giá tiền nếu là sản phẩm bán phí, hoặc để trống / nhập 0 nếu miễn phí.
+                    </small>
                 </div>
 
                 <div class="form-group">
