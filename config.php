@@ -21,10 +21,12 @@ $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
     || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')
     || (!empty($_SERVER['HTTP_CF_VISITOR']) && strpos($_SERVER['HTTP_CF_VISITOR'], 'https') !== false);
 $protocol = $isHttps ? 'https://' : 'http://';
-$host = $_SERVER['HTTP_HOST'] ?? 'bbstore.io.vn';
+$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
 $scriptDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
 $basePath = ($scriptDir === '' || $scriptDir === '/') ? '' : $scriptDir;
-define('DISCORD_REDIRECT_URI', $protocol . $host . $basePath . '/callback.php');
+$computedBaseUrl = rtrim($protocol . $host . $basePath, '/');
+define('APP_BASE_URL', $computedBaseUrl);
+define('DISCORD_REDIRECT_URI', APP_BASE_URL . '/callback.php');
 
 define('DISCORD_WEBHOOK_URL', 'https://discord.com/api/webhooks/1459264545062387817/SCkYnTrp2F99C5BcwPtgq8g3AdXmQwOf4m8xhHz2mKo9MAEkna-hhK7RvDEn88O3RTSB'); // For reports
 define('DISCORD_RELEASES_WEBHOOK_URL', 'https://discord.com/api/webhooks/1461008148654456923/lw_5c1HrrvNE5k2yWkYiySURt-CDNdfOTuEhsZkYrsE0c8IwHHy0oAmw2D72RzXhZDkH'); // For new script releases - REPLACE THIS
@@ -67,10 +69,10 @@ define('ENABLE_DISCORD_LOGIN', defined('DISCORD_CLIENT_ID') && DISCORD_CLIENT_ID
 
 
 // IMPORTANT: These must match your Plesk database credentials
-define('DB_HOST', '127.0.0.1');
-define('DB_USER', 'vuzbffjf_tc_hub');
-define('DB_PASS', 'Hoang2002@'); // ⚠️ REPLACE WITH YOUR ACTUAL PLESK PASSWORD
-define('DB_NAME', 'vuzbffjf_tc_hub');
+define('DB_HOST', 'localhost');
+define('DB_USER', 'root');
+define('DB_PASS', ''); // ⚠️ REPLACE WITH YOUR ACTUAL PLESK PASSWORD
+define('DB_NAME', 'tc_hub');
  
 // Session Configuration
 $sessionPath = __DIR__ . '/sessions';
@@ -602,7 +604,20 @@ function resendEmailOtp($userId) {
     
     return ['success' => true, 'otp' => $otp];
 }
+/**
+ * Payos
+ */
+// Cấu hình PayOS
+define('PAYOS_CLIENT_ID', '1cad21fd-b15a-47f9-805c-79d876c669d8');
+define('PAYOS_API_KEY', '6a1edb15-1b28-4361-9b34-994e9f7d045d');
+define('PAYOS_CHECKSUM_KEY', 'a50a0a4472301e06c6d9dd077677e7a8bae1eee9b631eedbb4ae3336898168f8');
 
+// Cấu hình URL trả về sau khi thanh toán
+if (!defined('DOMAIN_URL')) {
+    define('DOMAIN_URL', APP_BASE_URL);
+}
+define('PAYOS_RETURN_URL', DOMAIN_URL . '/payos-return.php?status=success');
+define('PAYOS_CANCEL_URL', DOMAIN_URL . '/payos-return.php?status=cancel');
 /**
  * Login user with username/email and password
  */

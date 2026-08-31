@@ -72,30 +72,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $successMsg = 'Đổi mật khẩu thành công!';
         }
         $activeTab = 'profile';
-    } elseif ($action === 'submit_deposit') {
-        $amount = (float)($_POST['amount'] ?? 0);
-        $txCode = trim($_POST['transaction_code'] ?? '');
-
-        if ($amount < 10000) {
-            $errorMsg = 'Số tiền nạp tối thiểu là 10.000 VNĐ.';
-        } elseif (empty($txCode)) {
-            $errorMsg = 'Vui lòng nhập mã giao dịch chuyển khoản.';
-        } else {
-            // Check if transaction code already exists
-            $stmt = $db->prepare("SELECT id FROM deposits WHERE transaction_code = ?");
-            $stmt->execute([$txCode]);
-            if ($stmt->fetch()) {
-                $errorMsg = 'Mã giao dịch này đã được ghi nhận trước đó.';
-            } else {
-                $stmt = $db->prepare("
-                    INSERT INTO deposits (user_id, amount, method, transaction_code, status, notes)
-                    VALUES (?, ?, 'bank_transfer', ?, 'pending', 'Yêu cầu nạp tiền chuyển khoản ngân hàng')
-                ");
-                $stmt->execute([$userDbId, $amount, $txCode]);
-                $successMsg = 'Tạo yêu cầu nạp tiền thành công! Vui lòng chờ hệ thống kiểm tra và cộng tiền.';
-                $activeTab = 'deposit';
-            }
-        }
     } elseif ($action === 'quick_mock_deposit') {
         // Quick deposit simulation for local dev/testing
         $amount = (float)($_POST['amount'] ?? 0);
@@ -287,18 +263,6 @@ $progressPercent = $nextTierKey ? min(100, round(($totalDeposited / $nextTierDep
         .tier-benefits-list { text-align: left; margin-top: 15px; font-size: 0.8rem; color: #94a3b8; padding-left: 18px; }
         .tier-benefits-list li { margin-bottom: 6px; }
 
-        /* VietQR Box */
-        .deposit-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 25px; }
-        @media (max-width: 768px) { .deposit-grid { grid-template-columns: 1fr; } }
-        .qr-card { text-align: center; background: rgba(255,255,255,0.02); padding: 20px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); }
-        .qr-image { max-width: 220px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.1); }
-        .copy-pill {
-            background: rgba(255,255,255,0.05); padding: 8px 12px; border-radius: 6px;
-            font-family: monospace; font-size: 0.9rem; color: #ffffff; display: flex;
-            justify-content: space-between; align-items: center; cursor: pointer; margin-top: 4px;
-        }
-        .copy-pill:hover { background: rgba(255,255,255,0.08); }
-
         .table-responsive { width: 100%; overflow-x: auto; margin-top: 15px; }
         .data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.85rem; }
         .data-table th, .data-table td { padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.06); }
@@ -314,12 +278,22 @@ $progressPercent = $nextTierKey ? min(100, round(($totalDeposited / $nextTierDep
             background: rgba(88, 101, 242, 0.08); border: 1px solid rgba(88, 101, 242, 0.3);
             border-radius: 12px; padding: 20px; display: flex; align-items: center; gap: 20px;
         }
+
+        .payos-box {
+            max-width: 500px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.02);
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            text-align: center;
+        }
     </style>
     <link rel="stylesheet" href="css/theme.css?v=1">
-    <script>(function(){var t=localStorage.getItem('tcTheme')||'dark';document.documentElement.setAttribute('data-theme',t);})();</script></head>
+    <script>(function(){var t=localStorage.getItem('tcTheme')||'dark';document.documentElement.setAttribute('data-theme',t);})();</script>
+</head>
 <body>
     <div class="profile-container">
-        <!-- Back link -->
         <div style="margin-bottom: 15px;">
             <a href="dashboard.php" style="color: #94a3b8; text-decoration: none; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px;">
                 <i class="fas fa-arrow-left"></i> Quay lại Dashboard
@@ -338,7 +312,6 @@ $progressPercent = $nextTierKey ? min(100, round(($totalDeposited / $nextTierDep
             </div>
         <?php endif; ?>
 
-        <!-- Profile Header Banner -->
         <div class="profile-header-card">
             <div class="user-main-info">
                 <div class="profile-avatar-box">
@@ -366,7 +339,6 @@ $progressPercent = $nextTierKey ? min(100, round(($totalDeposited / $nextTierDep
             </div>
         </div>
 
-        <!-- Navigation Tabs -->
         <div class="profile-nav-tabs">
             <a href="?tab=profile" class="profile-tab-btn <?php echo $activeTab === 'profile' ? 'active' : ''; ?>">
                 <i class="fas fa-user-edit"></i> Thông tin cá nhân
@@ -375,14 +347,13 @@ $progressPercent = $nextTierKey ? min(100, round(($totalDeposited / $nextTierDep
                 <i class="fas fa-crown"></i> Hạng thành viên
             </a>
             <a href="?tab=deposit" class="profile-tab-btn <?php echo $activeTab === 'deposit' ? 'active' : ''; ?>">
-                <i class="fas fa-wallet"></i> Nạp tiền (VietQR)
+                <i class="fas fa-wallet"></i> Nạp tiền (PayOS Auto)
             </a>
             <a href="?tab=discord" class="profile-tab-btn <?php echo $activeTab === 'discord' ? 'active' : ''; ?>">
                 <i class="fab fa-discord"></i> Liên kết Discord
             </a>
         </div>
 
-        <!-- TAB 1: PROFILE INFO -->
         <div class="tab-pane <?php echo $activeTab === 'profile' ? 'active' : ''; ?>">
             <div class="content-card">
                 <h2><i class="fas fa-id-badge" style="color: #ffffff;"></i> Chỉnh sửa thông tin cá nhân</h2>
@@ -441,7 +412,6 @@ $progressPercent = $nextTierKey ? min(100, round(($totalDeposited / $nextTierDep
             </div>
         </div>
 
-        <!-- TAB 2: MEMBERSHIP TIER -->
         <div class="tab-pane <?php echo $activeTab === 'tier' ? 'active' : ''; ?>">
             <div class="content-card">
                 <h2><i class="fas fa-award" style="color: <?php echo $tierDetails['color']; ?>;"></i> Tiến trình Hạng thành viên</h2>
@@ -496,89 +466,41 @@ $progressPercent = $nextTierKey ? min(100, round(($totalDeposited / $nextTierDep
             </div>
         </div>
 
-        <!-- TAB 3: DEPOSIT (VIETQR) -->
         <div class="tab-pane <?php echo $activeTab === 'deposit' ? 'active' : ''; ?>">
             <div class="content-card">
-                <h2><i class="fas fa-qrcode" style="color: #ffffff;"></i> Nạp tiền vào tài khoản qua VietQR</h2>
+                <h2><i class="fas fa-bolt" style="color: #00d2ff;"></i> Nạp tiền tự động qua PayOS (VietQR / Ngân hàng)</h2>
                 
-                <div class="deposit-grid">
-                    <!-- Left: QR Code -->
-                    <div class="qr-card">
-                        <div style="font-size: 0.85rem; color: #94a3b8; margin-bottom: 12px;">Quét mã VietQR trên ứng dụng ngân hàng:</div>
-                        <?php
-                        $defaultDepositAmount = 100000;
-                        $transferMemo = BANK_TRANSFER_PREFIX . ' ' . $userDbId;
-                        $vietQrUrl = "https://img.vietqr.io/image/" . BANK_ID . "-" . BANK_ACCOUNT_NO . "-compact2.png?amount=" . $defaultDepositAmount . "&addInfo=" . urlencode($transferMemo) . "&accountName=" . urlencode(BANK_ACCOUNT_NAME);
-                        ?>
-                        <img id="vietQrImg" src="<?php echo $vietQrUrl; ?>" alt="VietQR" class="qr-image">
-                        
-                        <div style="margin-top: 15px; text-align: left;">
-                            <div style="font-size: 0.78rem; color: #94a3b8;">Nội dung chuyển khoản (bắt buộc):</div>
-                            <div class="copy-pill" onclick="copyText('<?php echo $transferMemo; ?>')">
-                                <span><?php echo $transferMemo; ?></span>
-                                <i class="fas fa-copy"></i>
-                            </div>
+                <div class="payos-box">
+                    <i class="fas fa-qrcode" style="font-size: 3rem; color: #00d2ff; margin-bottom: 15px;"></i>
+                    <h3 style="color: #fff; margin: 0 0 10px;">Thanh toán bằng mã QR tự động</h3>
+                    <p style="color: #94a3b8; font-size: 0.85rem; margin-bottom: 20px;">Hệ thống tự động cộng tiền ngay lập tức sau khi giao dịch thành công qua PayOS.</p>
+
+                    <form method="POST" action="create-payos-payment.php">
+                        <div class="form-group">
+                            <label>Nhập số tiền muốn nạp (VNĐ)</label>
+                            <input type="number" name="amount" class="form-input" value="100000" min="10000" step="10000" style="text-align: center; font-size: 1.1rem; font-weight: 600;" required>
                         </div>
-                    </div>
+                        <button type="submit" class="btn-action" style="width: 100%; justify-content: center; background: #00d2ff; color: #000; padding: 12px;">
+                            <i class="fas fa-credit-card"></i> Tạo cổng thanh toán PayOS
+                        </button>
+                    </form>
 
-                    <!-- Right: Bank details & Submit -->
-                    <div>
-                        <div style="background: rgba(255,255,255,0.02); padding: 18px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); margin-bottom: 20px;">
-                            <div style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 10px;"><i class="fas fa-university"></i> THÔNG TIN TÀI KHOẢN NGÂN HÀNG</div>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 0.85rem;">
-                                <div>
-                                    <span style="color: #64748b;">Ngân hàng:</span><br>
-                                    <strong><?php echo BANK_ID; ?></strong>
-                                </div>
-                                <div>
-                                    <span style="color: #64748b;">Chủ tài khoản:</span><br>
-                                    <strong><?php echo BANK_ACCOUNT_NAME; ?></strong>
-                                </div>
-                                <div style="grid-column: 1 / -1;">
-                                    <span style="color: #64748b;">Số tài khoản:</span><br>
-                                    <div class="copy-pill" onclick="copyText('<?php echo BANK_ACCOUNT_NO; ?>')">
-                                        <span><?php echo BANK_ACCOUNT_NO; ?></span>
-                                        <i class="fas fa-copy"></i>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Form xác nhận chuyển khoản -->
-                        <form method="POST" action="profile.php">
-                            <input type="hidden" name="action" value="submit_deposit">
-                            <div class="form-group">
-                                <label>Số tiền bạn đã chuyển (VNĐ)</label>
-                                <input type="number" name="amount" id="depositAmountInput" class="form-input" value="100000" min="10000" step="10000" onchange="updateQrAmount(this.value)" required>
-                            </div>
-                            <div class="form-group">
-                                <label>Mã giao dịch ngân hàng / Mã tham chiếu</label>
-                                <input type="text" name="transaction_code" class="form-input" placeholder="Ví dụ: FT240830..." required>
-                            </div>
-                            <button type="submit" class="btn-action" style="width: 100%; justify-content: center;">
-                                <i class="fas fa-paper-plane"></i> Gửi yêu cầu xác nhận nạp tiền
-                            </button>
-                        </form>
-
-                        <!-- Quick test deposit simulation for local dev -->
-                        <form method="POST" action="profile.php" style="margin-top: 15px; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 15px;">
-                            <input type="hidden" name="action" value="quick_mock_deposit">
-                            <input type="hidden" name="amount" value="500000">
-                            <button type="submit" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #10b981; padding: 8px 12px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 0.8rem;">
-                                ⚡ [Dev Test] Nạp nhanh +500.000đ (Tự động lên Vàng)
-                            </button>
-                        </form>
-                    </div>
+                    <form method="POST" action="profile.php" style="margin-top: 15px; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 15px;">
+                        <input type="hidden" name="action" value="quick_mock_deposit">
+                        <input type="hidden" name="amount" value="500000">
+                        <!-- <button type="submit" style="background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #10b981; padding: 8px 12px; border-radius: 6px; cursor: pointer; width: 100%; font-size: 0.8rem;">
+                            ⚡ [Dev Test] Nạp nhanh +500.000đ (Tự động lên Vàng)
+                        </button> -->
+                    </form>
                 </div>
 
-                <!-- Lịch sử nạp tiền -->
                 <h3 style="font-size: 1rem; color: #fff; margin-top: 30px; margin-bottom: 12px;"><i class="fas fa-history"></i> Lịch sử giao dịch nạp tiền</h3>
                 <div class="table-responsive">
                     <table class="data-table">
                         <thead>
                             <tr>
                                 <th>Thời gian</th>
-                                <th>Mã giao dịch</th>
+                                <th>Mã giao dịch / Mã đơn</th>
                                 <th>Số tiền</th>
                                 <th>Phương thức</th>
                                 <th>Trạng thái</th>
@@ -610,7 +532,6 @@ $progressPercent = $nextTierKey ? min(100, round(($totalDeposited / $nextTierDep
             </div>
         </div>
 
-        <!-- TAB 4: DISCORD LINKING (PERMANENT 1:1) -->
         <div class="tab-pane <?php echo $activeTab === 'discord' ? 'active' : ''; ?>">
             <div class="content-card">
                 <h2><i class="fab fa-discord" style="color: #5865F2;"></i> Liên kết tài khoản Discord</h2>
@@ -653,25 +574,5 @@ $progressPercent = $nextTierKey ? min(100, round(($totalDeposited / $nextTierDep
             </div>
         </div>
     </div>
-
-    <script>
-    function copyText(text) {
-        navigator.clipboard.writeText(text).then(() => {
-            alert('Đã sao chép: ' + text);
-        });
-    }
-
-    function updateQrAmount(amount) {
-        amount = parseInt(amount) || 10000;
-        const bankId = "<?php echo BANK_ID; ?>";
-        const bankAcc = "<?php echo BANK_ACCOUNT_NO; ?>";
-        const memo = encodeURIComponent("<?php echo $transferMemo; ?>");
-        const name = encodeURIComponent("<?php echo BANK_ACCOUNT_NAME; ?>");
-        const newUrl = `https://img.vietqr.io/image/${bankId}-${bankAcc}-compact2.png?amount=${amount}&addInfo=${memo}&accountName=${name}`;
-        document.getElementById('vietQrImg').src = newUrl;
-    }
-    </script>
 </body>
 </html>
-
-
