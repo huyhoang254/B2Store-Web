@@ -1,0 +1,201 @@
+# ============================================
+# TC Hub - Advanced DDoS Protection .htaccess
+# ============================================
+
+# Enable Rewrite Engine
+RewriteEngine On
+
+# ============================================
+# DDOS PROTECTION RULES
+# ============================================
+
+# Block requests without User-Agent
+RewriteCond %{HTTP_USER_AGENT} ^$ [OR]
+RewriteCond %{HTTP_USER_AGENT} ^- [OR]
+RewriteCond %{HTTP_USER_AGENT} ^.*(bot|crawler|spider|scraper|curl|wget|python|java|go-http|masscan|nmap|nikto|sqlmap|acunetix|nessus|openvas|metasploit).*$ [NC]
+RewriteCond %{HTTP_USER_AGENT} !^.*(Googlebot|Bingbot|Slackbot|Discordbot|facebookexternalhit).*$ [NC]
+RewriteRule .* - [F,L]
+
+# Block suspicious query strings (SQL injection attempts)
+RewriteCond %{QUERY_STRING} (union.*select|insert.*into|delete.*from|drop.*table|update.*set) [NC,OR]
+RewriteCond %{QUERY_STRING} (base64_encode|base64_decode|eval\(|exec\() [NC,OR]
+RewriteCond %{QUERY_STRING} (<script|javascript:|onerror=|onload=|<iframe) [NC,OR]
+RewriteCond %{QUERY_STRING} (\.\./|\.\.\\|etc/passwd|proc/self) [NC]
+RewriteRule .* - [F,L]
+
+# Block requests with suspicious HTTP methods
+RewriteCond %{REQUEST_METHOD} ^(TRACE|DELETE|TRACK|DEBUG) [NC]
+RewriteRule .* - [F,L]
+
+# ============================================
+# CLOUDFLARE OPTIMIZATION
+# ============================================
+
+# Trust Cloudflare's real IP
+SetEnvIf CF-Connecting-IP "^(.*)$" REAL_IP=$1
+
+# Force HTTPS (uncomment for production)
+RewriteCond %{HTTPS} off
+RewriteCond %{HTTP:X-Forwarded-Proto} !https
+RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# ============================================
+# SECURITY HEADERS
+# ============================================
+
+<IfModule mod_headers.c>
+    # Prevent clickjacking
+    Header set X-Frame-Options "SAMEORIGIN"
+    
+    # Prevent MIME sniffing
+    Header set X-Content-Type-Options "nosniff"
+    
+    # Enable XSS protection
+    Header set X-XSS-Protection "1; mode=block"
+    
+    # Referrer policy
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+    
+    # Content Security Policy (adjust as needed)
+    Header set Content-Security-Policy "default-src 'self' https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.discordapp.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: https: blob:; connect-src 'self' https://discord.com https://discordapp.com;"
+    
+    # Permissions Policy
+    Header set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+    
+    # Remove server signature
+</IfModule>
+
+# ============================================
+# FILE PROTECTION
+# ============================================
+
+# Prevent directory browsing
+Options -Indexes
+
+# Set default index file
+DirectoryIndex index.php index.html
+
+# Protect sensitive files
+<FilesMatch "^(config\.php|\.env|\.htaccess|\.user\.ini|\.git.*|composer\.(json|lock)|package\.(json|lock)|.*\.log|.*\.sql|.*\.sh|.*\.ps1)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Protect uploads directory from PHP execution
+RewriteRule ^uploads/.*\.(php|php3|php4|php5|phtml|phar|pl|py|jsp|asp|aspx|cgi|sh)$ - [F,L,NC]
+
+# Block access to hidden files
+<FilesMatch "^\.">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# ============================================
+# PERFORMANCE OPTIMIZATION
+# ============================================
+
+# Enable compression
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript application/json application/xml
+    AddOutputFilterByType DEFLATE image/svg+xml
+</IfModule>
+
+# Browser caching
+<IfModule mod_expires.c>
+    ExpiresActive On
+    
+    # Images
+    ExpiresByType image/jpg "access plus 1 year"
+    ExpiresByType image/jpeg "access plus 1 year"
+    ExpiresByType image/gif "access plus 1 year"
+    ExpiresByType image/png "access plus 1 year"
+    ExpiresByType image/webp "access plus 1 year"
+    ExpiresByType image/svg+xml "access plus 1 year"
+    ExpiresByType image/x-icon "access plus 1 year"
+    
+    # CSS and JavaScript
+    ExpiresByType text/css "access plus 1 month"
+    ExpiresByType application/javascript "access plus 1 month"
+    ExpiresByType text/javascript "access plus 1 month"
+    
+    # Fonts
+    ExpiresByType font/woff "access plus 1 year"
+    ExpiresByType font/woff2 "access plus 1 year"
+    ExpiresByType font/ttf "access plus 1 year"
+    ExpiresByType font/otf "access plus 1 year"
+    
+    # Documents
+    ExpiresByType application/pdf "access plus 1 month"
+    
+    # HTML
+    ExpiresByType text/html "access plus 0 seconds"
+</IfModule>
+
+# ============================================
+# PHP SETTINGS (Optimized for Cloudflare)
+# ============================================
+
+<IfModule mod_php.c>
+    php_value upload_max_filesize 100M
+    php_value post_max_size 100M
+    php_value max_execution_time 30
+    php_value max_input_time 30
+    php_value memory_limit 256M
+    php_flag display_errors Off
+    php_flag log_errors On
+    php_value error_log /var/www/vhosts/tchub.shop/httpdocs/logs/php-errors.log
+</IfModule>
+
+<IfModule mod_php7.c>
+    php_value upload_max_filesize 100M
+    php_value post_max_size 100M
+    php_value max_execution_time 30
+    php_value max_input_time 30
+    php_value memory_limit 256M
+    php_flag display_errors Off
+    php_flag log_errors On
+</IfModule>
+
+<IfModule mod_php8.c>
+    php_value upload_max_filesize 100M
+    php_value post_max_size 100M
+    php_value max_execution_time 30
+    php_value max_input_time 30
+    php_value memory_limit 256M
+    php_flag display_errors Off
+    php_flag log_errors On
+</IfModule>
+
+# ============================================
+# ERROR PAGES
+# ============================================
+
+ErrorDocument 400 /error.php?code=400
+ErrorDocument 401 /error.php?code=401
+ErrorDocument 403 /error.php?code=403
+ErrorDocument 404 /404.php
+ErrorDocument 429 /error.php?code=429
+ErrorDocument 500 /error.php?code=500
+ErrorDocument 503 /maintenance.html
+
+# ============================================
+# ADDITIONAL PROTECTION
+# ============================================
+
+# Disable server signature
+
+# Prevent access to backup files
+<FilesMatch "\.(bak|backup|old|orig|save|swp|tmp)$">
+    Order allow,deny
+    Deny from all
+</FilesMatch>
+
+# Block access to version control
+RedirectMatch 404 /\.git
+RedirectMatch 404 /\.svn
+RedirectMatch 404 /\.hg
+
+# Prevent image hotlinking (optional - uncomment to enable)
+# RewriteCond %{HTTP_REFERER} !^$
+# RewriteCond %{HTTP_REFERER} !^https?://(www\.)?tchub\.shop [NC]
+# RewriteRule \.(jpg|jpeg|png|gif|webp|svg)$ - [F,L]
